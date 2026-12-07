@@ -1,0 +1,30 @@
+# Environment & Secret files
+.env
+.env.*
+!.env.example
+
+# Maven build outputs & packages
+**/target/
+*.jar
+*.war
+*.ear
+*.zip
+
+# IDE & Editor files
+**/.idea/
+*.iml
+.vscode/
+*.swp
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
+
+
+# Local notes and AI docs
+AGENTS.md
+CLAUDE.md
+SESSION_NOTES_MYPAY.md
+backoffice_implementation_plan.md
+ADMIN_BUSINESS_WORKFLOW_AND_LEDGER.md

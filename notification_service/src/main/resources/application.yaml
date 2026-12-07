@@ -1,0 +1,45 @@
+server:
+  port: 8084
+
+spring:
+  config:
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
+  application:
+    name: notification-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/notification_db
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: localhost
+      port: 6380
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+  use-fqn: true
+#http://localhost:8084/swagger-ui/index.html
+
+# Cấu hình Webhook URL của nền tảng thứ 3 (Ví dụ: Discord)
+# Bạn có thể lên Discord tạo 1 Server -> Channel Settings -> Integrations -> Webhooks -> Copy URL dán vào đây
+mypay:
+  webhook:
+    discord-url: ${DISCORD_WEBHOOK_URL:}
+jwt:
+  signKey: ${JWT_SIGN_KEY:}

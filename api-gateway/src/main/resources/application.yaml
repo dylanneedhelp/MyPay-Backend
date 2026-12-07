@@ -1,0 +1,26 @@
+server:
+  port: 8080 # Cửa chính của hệ thống
+
+spring:
+  application:
+    name: api-gateway
+
+  # Cấu hình kết nối Redis (trong Docker)
+  data:
+    redis:
+      host: localhost
+      port: 6380
+
+mypay:
+  services:
+    identity-uri: http://localhost:8081
+    customer-uri: http://localhost:8082
+    loan-uri: http://localhost:8083
+    notification-uri: http://localhost:8084
+    payment-uri: http://localhost:8085
+    employee-uri: http://localhost:8086
+    statistics-uri: http://localhost:8087
+logging:
+  level:
+    org.springframework.cloud.gateway: TRACE
+    reactor.netty.http.client: DEBUG

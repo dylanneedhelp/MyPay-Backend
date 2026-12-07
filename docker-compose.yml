@@ -1,0 +1,221 @@
+version: '3.8'
+
+networks:
+  mypay-network:
+    driver: bridge
+
+services:
+  # ==========================================
+  # 1. INFRASTRUCTURE (Database, Redis, RabbitMQ)
+  # ==========================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: mypay_postgres
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-12345}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - mypay-network
+
+  redis:
+    image: redis:7.0-alpine
+    container_name: mypay_redis
+    ports:
+      - "6380:6379" # Map cổng 6380 ra ngoài máy tính để dùng redis-cli hoặc test local nếu cần
+    networks:
+      - mypay-network
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: mypay_rabbitmq
+    ports:
+      - "5672:5672"     # Port giao tiếp message broker
+      - "15672:15672"   # Giao diện quản lý RabbitMQ qua trình duyệt (http://localhost:15672)
+    networks:
+      - mypay-network
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.1
+    container_name: mypay_elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false # Tắt security để code local dễ dàng kết nối không cần HTTPS/Password
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    networks:
+      - mypay-network
+
+  # ==========================================
+  # 2. MICROSERVICES
+  # ==========================================
+
+  # --- API GATEWAY (Port 8080) ---
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - MYPAY_SERVICES_IDENTITY_URI=http://identity-service:8081
+      - MYPAY_SERVICES_CUSTOMER_URI=http://customer-service:8082
+      - MYPAY_SERVICES_LOAN_URI=http://loan-service:8083
+      - MYPAY_SERVICES_NOTIFICATION_URI=http://notification-service:8084
+      - MYPAY_SERVICES_PAYMENT_URI=http://payment-service:8085
+      - MYPAY_SERVICES_EMPLOYEE_URI=http://employee-service:8086
+      - MYPAY_SERVICES_STATISTICS_URI=http://statistics-service:8087
+    depends_on:
+      - redis
+    networks:
+      - mypay-network
+
+  # --- IDENTITY SERVICE (Port 8081) ---
+  identity-service:
+    build: ./identity-service
+    container_name: identity-service
+    ports:
+      - "8081:8081"
+    env_file:
+      - .env
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/identity_db
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - mypay-network
+
+  # --- CUSTOMER SERVICE (Port 8082) ---
+  customer-service:
+    build: ./customer-service
+    container_name: customer-service
+    ports:
+      - "8082:8082"
+    env_file:
+      - .env
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/customer_db
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - mypay-network
+
+  # --- LOAN SERVICE (Port 8083) ---
+  loan-service:
+    build: ./loan-service
+    container_name: loan-service
+    ports:
+      - "8083:8083"
+    env_file:
+      - .env
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/loan_db
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - MYPAY_SERVICES_CUSTOMER_URI=http://customer-service:8082
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+    networks:
+      - mypay-network
+
+  # --- PAYMENT SERVICE (Port 8085) ---
+  payment-service:
+    build: ./payment_service
+    container_name: payment-service
+    ports:
+      - "8085:8085"
+    env_file:
+      - .env
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/payment_db
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - MYPAY_SERVICES_CUSTOMER_URI=http://customer-service:8082
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+    networks:
+      - mypay-network
+
+  # --- NOTIFICATION SERVICE (Port 8084) ---
+  notification-service:
+    build: ./notification_service
+    container_name: notification-service
+    ports:
+      - "8084:8084"
+    env_file:
+      - .env
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/notification_db
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_RABBITMQ_HOST=rabbitmq
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+    networks:
+      - mypay-network
+
+  employee-service:
+    build: ./employee-service
+    container_name: employee-service
+    ports:
+      - "8086:8086"
+    env_file:
+      - .env
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/employee_db
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - MYPAY_SERVICES_IDENTITY_URI=http://identity-service:8081
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+    networks:
+      - mypay-network
+
+  statistics-service:
+    build: ./statistics-service
+    container_name: statistics-service
+    ports:
+      - "8087:8087"
+    env_file:
+      - .env
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/statistics_db
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_ELASTICSEARCH_URIS=http://elasticsearch:9200
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+      - elasticsearch
+    networks:
+      - mypay-network
+
+volumes:
+  postgres_data:
+  es_data:
